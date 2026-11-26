@@ -18,6 +18,17 @@
 #   ./scripts/publish-release.sh --add v1.0.1 \
 #       --targetos android ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk
 #
+# A dev build (vX.Y.Z-dev.N, plan/FEATURE-release-channels.md in the anton
+# repo) is published with --prerelease, so `releases/latest` and the download
+# site keep pointing at prod:
+#
+#   ./scripts/publish-release.sh --prerelease v1.0.2-dev.1 \
+#       --targetos linux-x86 ../anton/packaging/linux/dist/anton-linux-amd64.tar.gz
+#
+# After every publish the build list (builds.json, an asset of the fixed
+# pre-release `builds`) gains this build, keeps the newest ten dev builds, and
+# the dev builds that fell off are deleted.
+#
 # Requires the `gh` CLI, authenticated with write access to this repo.
 set -euo pipefail
 
@@ -42,10 +53,13 @@ die() { echo "error: $*" >&2; exit 1; }
 
 usage() {
   cat >&2 <<EOF
-usage: $0 [--add] <tag> [--notes-file <path>] --targetos <os> <file> [--targetos <os> <file>...]
+usage: $0 [--add] [--prerelease] <tag> [--notes-file <path>] --targetos <os> <file> [--targetos <os> <file>...]
 
   --add          upload into an existing release instead of creating one, for a
                  platform whose build finished later
+  --prerelease   a dev build (tag vX.Y.Z-dev.N): published as a pre-release, so
+                 it never becomes the latest release. Required for a dev tag,
+                 refused for a prod one
   --notes-file   markdown to publish as the release body, above the
                  verification steps. Not accepted with --add: that release's
                  notes already exist
@@ -71,14 +85,33 @@ case "$1" in --help|-h) usage ;; esac
 # <file>` triples, where a stray flag is a typo worth rejecting rather than a
 # mode switch.
 ADD=false
-if [[ "$1" == "--add" ]]; then
-  ADD=true; shift
-fi
+PRERELEASE=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --add)        ADD=true; shift ;;
+    --prerelease) PRERELEASE=true; shift ;;
+    *)            break ;;
+  esac
+done
 
 [[ $# -ge 4 ]] || usage
 
 TAG="$1"; shift
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || die "tag must look like v1.2.3 (got: $TAG)"
+
+# A dev tag on a full release would become `latest`, and every prod install
+# would be offered a dev build; a prod tag as a pre-release would never be
+# offered at all. --add extends a release that already has its kind.
+IS_DEV=false
+[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[1-9][0-9]*$ ]] && IS_DEV=true
+if ! $ADD; then
+  if $IS_DEV && ! $PRERELEASE; then
+    die "$TAG is a dev build's tag — publish it with --prerelease"
+  fi
+  if ! $IS_DEV && $PRERELEASE; then
+    die "--prerelease is for dev builds (vX.Y.Z-dev.N), not $TAG"
+  fi
+fi
 
 # Parse repeated `--targetos <os> <file>` triples.
 OSES=(); FILES=(); ASSETS=()
@@ -362,8 +395,13 @@ else
   # verification steps every release carries. Without notes the body is what it
   # always was, so a release cut by hand still reads correctly.
   BODY="$(mktemp)"
-  trap 'rm -f "$BODY"' EXIT
+  # Replaces the trap above, so it removes both.
+  trap 'rm -rf "$TMP" "$BODY"' EXIT
   {
+    if $IS_DEV; then
+      printf 'A dev build. Installs that take dev builds are offered it; the\n'
+      printf 'download site and every other install keep the newest prod release.\n\n'
+    fi
     if [[ -n "$NOTES_FILE" ]]; then
       cat "$NOTES_FILE"
       printf '\n---\n\n'
@@ -379,10 +417,13 @@ Verify downloads against \`SHA256SUMS\`:
 macOS builds are unsigned — see the README for the Gatekeeper steps.
 EOF
   } >"$BODY"
+  KIND_ARGS=()
+  if $PRERELEASE; then KIND_ARGS=(--prerelease --latest=false); fi
   gh release create "$TAG" \
     --repo "$REPO" \
     --title "Anton $TAG" \
     --notes-file "$BODY" \
+    ${KIND_ARGS[@]+"${KIND_ARGS[@]}"} \
     "${ARTIFACTS[@]}"
 fi
 
@@ -394,6 +435,73 @@ if [[ -f "$MANIFEST_STAGED" ]]; then
   gh release upload "$TAG" --repo "$REPO" --clobber "$MANIFEST_STAGED"
 fi
 
+# ---------------------------------------------------------------------------
+# builds.json — the list updaters read to move between builds
+# ---------------------------------------------------------------------------
+#
+# After latest.json, because the list names this release's artifacts and they
+# are only certain to be there now. Not fatal: the release itself is published
+# and correct, and an install that cannot find itself in the list still gets
+# today's behaviour from latest.json. scripts/rebuild-build-list.sh redoes it.
+BUILDS_TAG="builds"
+LIST_GEN="$ANTON_REPO_ROOT/packaging/make-build-list.sh"
+
+update_build_list() {
+  [[ -f "$MANIFEST_STAGED" ]] || { echo "  no latest.json was made, so there is nothing to list" >&2; return 1; }
+  [[ -x "$LIST_GEN" ]] || { echo "  $LIST_GEN not found" >&2; return 1; }
+
+  local have
+  if ! have="$(gh release view "$BUILDS_TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null)"; then
+    # A pre-release, so it is never `latest`: release.sh and the updaters find
+    # the newest prod release through that alias.
+    gh release create "$BUILDS_TAG" --repo "$REPO" --prerelease --latest=false \
+      --title "Build list" \
+      --notes "builds.json: every prod build and the newest ten dev builds, for the updaters. Rewritten by every publish; not a release of Anton." \
+      || return 1
+    have=""
+  fi
+
+  # Decided from the asset list, as for SHA256SUMS: a failed download must not
+  # read as "no list yet", or this publish would replace every build with one.
+  mkdir -p "$TMP/builds-current"
+  if grep -qxF builds.json <<<"$have"; then
+    gh release download "$BUILDS_TAG" --repo "$REPO" --pattern builds.json --dir "$TMP/builds-current" \
+      || return 1
+  else
+    # The first list: built from every release, this one included now that its
+    # latest.json is up, so the prod releases before it are listed too.
+    echo "  no build list yet — building it from every published release"
+    ANTON_REPO_ROOT="$ANTON_REPO_ROOT" "$(dirname "$0")/rebuild-build-list.sh" --publish
+    return
+  fi
+
+  mkdir -p "$TMP/builds-next"
+  "$LIST_GEN" --manifest "$MANIFEST_STAGED" --list "$TMP/builds-current/builds.json" \
+    --pruned "$TMP/builds-pruned" --out "$TMP/builds-next/builds.json" || return 1
+  gh release upload "$BUILDS_TAG" --repo "$REPO" --clobber "$TMP/builds-next/builds.json" || return 1
+
+  # Only ever dev builds: the pattern is checked again here, so a list that
+  # somehow named a prod tag cannot delete one.
+  local t
+  while IFS= read -r t; do
+    [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[1-9][0-9]*$ ]] || continue
+    echo "  deleting $t, the oldest dev build past the ten kept"
+    gh release delete "$t" --repo "$REPO" --cleanup-tag --yes \
+      || echo "  could not delete $t — delete it by hand: gh release delete $t --repo $REPO --cleanup-tag" >&2
+  done < "$TMP/builds-pruned"
+  return 0
+}
+
+echo "Updating the build list…"
+if ! update_build_list; then
+  echo "WARNING: the build list was not updated, so pickers will not show ${TAG}." >&2
+  echo "         Redo it: ANTON_REPO_ROOT=$ANTON_REPO_ROOT ./scripts/rebuild-build-list.sh --publish" >&2
+fi
+
 echo
 echo "Done: https://github.com/$REPO/releases/tag/$TAG"
-echo "The website's 'latest' links now resolve to this release."
+if $IS_DEV; then
+  echo "A dev build: 'latest' and the website still point at the newest prod release."
+else
+  echo "The website's 'latest' links now resolve to this release."
+fi
