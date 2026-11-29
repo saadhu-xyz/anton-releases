@@ -43,11 +43,12 @@ target_asset() {
     macos-arm64) echo "Anton-arm64.dmg" ;;
     macos-intel) echo "Anton-x86_64.dmg" ;;
     linux-x86)   echo "anton-linux-amd64.tar.gz" ;;
+    linux-desktop-x86) echo "anton-desktop-linux-amd64.tar.gz" ;;
     *)           return 1 ;;
   esac
 }
 
-TARGETS="android ios macos-arm64 macos-intel linux-x86"
+TARGETS="android ios macos-arm64 macos-intel linux-x86 linux-desktop-x86"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -70,6 +71,8 @@ target os values:
   macos-arm64   published as Anton-arm64.dmg
   macos-intel   published as Anton-x86_64.dmg
   linux-x86     published as anton-linux-amd64.tar.gz
+  linux-desktop-x86
+                published as anton-desktop-linux-amd64.tar.gz (the desktop window)
 
 examples:
   $0 v1.0.1 --targetos android ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk
@@ -205,7 +208,7 @@ mkdir "$STAGE"
 echo "Staging artifacts…"
 for i in "${!FILES[@]}"; do
   cp "${FILES[$i]}" "$STAGE/${ASSETS[$i]}"
-  printf '  %-13s %-26s %s\n' \
+  printf '  %-17s %-32s %s\n' \
     "${OSES[$i]}" "${ASSETS[$i]}" "$(du -h "${FILES[$i]}" | cut -f1)"
 done
 
