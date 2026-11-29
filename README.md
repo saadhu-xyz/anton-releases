@@ -74,6 +74,18 @@ tar xzf anton-linux-amd64.tar.gz
 sudo install anton anton-ticketing anton-impl-server /usr/local/bin/
 ```
 
+On a Linux desktop, `anton-desktop-linux-amd64.tar.gz` adds a window that shows
+the server on the same machine, with an app-menu entry. It is a separate
+download so a headless server never carries it. It needs WebKitGTK 4.1 and GTK 3:
+
+```sh
+tar xzf anton-desktop-linux-amd64.tar.gz
+anton-desktop-linux-amd64/install-anton-desktop.sh
+```
+
+It is only rebuilt when the window changes, so it is often in an older release
+than the server; `latest.json` names the release that holds it.
+
 ## Publishing a release
 
 From a checkout of this repo, pass each artifact with the target OS it was built
@@ -94,6 +106,7 @@ over under whatever name the toolchain produced:
 | `macos-arm64` | `Anton-arm64.dmg` |
 | `macos-intel` | `Anton-x86_64.dmg` |
 | `linux-x86` | `anton-linux-amd64.tar.gz` |
+| `linux-desktop-x86` | `anton-desktop-linux-amd64.tar.gz` |
 
 Include only the targets you built — a release with just `--targetos android` is
 fine, and the other `latest/download` links keep pointing at whichever earlier
