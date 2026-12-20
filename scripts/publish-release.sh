@@ -43,12 +43,13 @@ target_asset() {
     macos-arm64) echo "Anton-arm64.dmg" ;;
     macos-intel) echo "Anton-x86_64.dmg" ;;
     linux-x86)   echo "anton-linux-amd64.tar.gz" ;;
+    linux-arm64) echo "anton-linux-arm64.tar.gz" ;;
     linux-desktop-x86) echo "anton-desktop-linux-amd64.tar.gz" ;;
     *)           return 1 ;;
   esac
 }
 
-TARGETS="android ios macos-arm64 macos-intel linux-x86 linux-desktop-x86"
+TARGETS="android ios macos-arm64 macos-intel linux-x86 linux-arm64 linux-desktop-x86"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -71,6 +72,7 @@ target os values:
   macos-arm64   published as Anton-arm64.dmg
   macos-intel   published as Anton-x86_64.dmg
   linux-x86     published as anton-linux-amd64.tar.gz
+  linux-arm64   published as anton-linux-arm64.tar.gz (64-bit ARM: a Raspberry Pi)
   linux-desktop-x86
                 published as anton-desktop-linux-amd64.tar.gz (the desktop window)
 

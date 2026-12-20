@@ -24,6 +24,7 @@ Always-current links (they follow whatever the newest release is):
 | macOS · Apple Silicon | [`Anton-arm64.dmg`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/Anton-arm64.dmg) |
 | macOS · Intel | [`Anton-x86_64.dmg`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/Anton-x86_64.dmg) |
 | Linux · x86-64 | [`anton-linux-amd64.tar.gz`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton-linux-amd64.tar.gz) |
+| Linux · 64-bit ARM (Raspberry Pi) | [`anton-linux-arm64.tar.gz`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton-linux-arm64.tar.gz) |
 
 To pin a specific version, swap `latest/download` for `download/<tag>` — e.g.
 `.../releases/download/v1.0.0/anton.apk`.
@@ -106,6 +107,7 @@ over under whatever name the toolchain produced:
 | `macos-arm64` | `Anton-arm64.dmg` |
 | `macos-intel` | `Anton-x86_64.dmg` |
 | `linux-x86` | `anton-linux-amd64.tar.gz` |
+| `linux-arm64` | `anton-linux-arm64.tar.gz` |
 | `linux-desktop-x86` | `anton-desktop-linux-amd64.tar.gz` |
 
 Include only the targets you built — a release with just `--targetos android` is
