@@ -20,19 +20,19 @@ Always-current links (they follow whatever the newest release is):
 
 | Platform | Link |
 |---|---|
-| Android | [`anton.apk`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton.apk) |
+| Android | [the download page](https://anton.saadhu.xyz/#download), which has the right file for your phone |
 | macOS · Apple Silicon | [`Anton-arm64.dmg`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/Anton-arm64.dmg) |
 | macOS · Intel | [`Anton-x86_64.dmg`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/Anton-x86_64.dmg) |
 | Linux · x86-64 | [`anton-linux-amd64.tar.gz`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton-linux-amd64.tar.gz) |
 | Linux · 64-bit ARM (Raspberry Pi) | [`anton-linux-arm64.tar.gz`](https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton-linux-arm64.tar.gz) |
 
 To pin a specific version, swap `latest/download` for `download/<tag>` — e.g.
-`.../releases/download/v1.0.0/anton.apk`.
+`.../releases/download/v1.0.0/Anton-arm64.dmg`.
 
 Every release ships a `SHA256SUMS` asset. Verify before installing:
 
 ```sh
-curl -LO https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton.apk
+curl -LO https://github.com/saadhu-xyz/anton-releases/releases/latest/download/anton-linux-amd64.tar.gz
 curl -LO https://github.com/saadhu-xyz/anton-releases/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
@@ -95,14 +95,20 @@ over under whatever name the toolchain produced:
 
 ```sh
 ./scripts/publish-release.sh v1.0.1 \
-  --targetos android     ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk \
+  --targetos android-arm64  ../anton/packaging/android/dist/anton-arm64.apk \
+  --targetos android-armv7  ../anton/packaging/android/dist/anton-armv7.apk \
+  --targetos android-x86_64 ../anton/packaging/android/dist/anton-x86_64.apk \
+  --targetos android     ../anton/packaging/android/dist/anton.apk \
   --targetos macos-arm64 ../anton/packaging/macos/dist/Anton-arm64.dmg \
   --targetos macos-intel ../anton/packaging/macos/dist/Anton-x86_64.dmg
 ```
 
 | `--targetos` | Published as |
 |---|---|
-| `android` | `anton.apk` |
+| `android-arm64` | `anton-arm64.apk` |
+| `android-armv7` | `anton-armv7.apk` |
+| `android-x86_64` | `anton-x86_64.apk` |
+| `android` | `anton.apk`, which runs on any CPU: only for installs from before the split |
 | `ios` | `anton.ipa` |
 | `macos-arm64` | `Anton-arm64.dmg` |
 | `macos-intel` | `Anton-x86_64.dmg` |
@@ -110,7 +116,10 @@ over under whatever name the toolchain produced:
 | `linux-arm64` | `anton-linux-arm64.tar.gz` |
 | `linux-desktop-x86` | `anton-desktop-linux-amd64.tar.gz` |
 
-Include only the targets you built — a release with just `--targetos android` is
+`android` is needed until a prod release has shipped it together with the three
+split ones; after that, leave it out and it carries forward.
+
+Include only the targets you built — a release with just the Android ones is
 fine, and the other `latest/download` links keep pointing at whichever earlier
 release last published them.
 
@@ -121,7 +130,10 @@ hours behind the APK. Pass `--add` to upload into a release that already exists:
 
 ```sh
 ./scripts/publish-release.sh --add v1.0.1 \
-  --targetos android ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk
+  --targetos android-arm64  ../anton/packaging/android/dist/anton-arm64.apk \
+  --targetos android-armv7  ../anton/packaging/android/dist/anton-armv7.apk \
+  --targetos android-x86_64 ../anton/packaging/android/dist/anton-x86_64.apk \
+  --targetos android     ../anton/packaging/android/dist/anton.apk
 ```
 
 `SHA256SUMS` is reissued to cover the new file *and* everything already

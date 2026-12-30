@@ -7,7 +7,7 @@
 # toolchain produced:
 #
 #   ./scripts/publish-release.sh v1.0.1 \
-#       --targetos android     ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk \
+#       --targetos linux-x86   ../anton/packaging/linux/dist/anton-linux-amd64.tar.gz \
 #       --targetos macos-arm64 ../anton/packaging/macos/dist/Anton-arm64.dmg
 #
 # Platforms rarely finish building together — the Mac build can land hours after
@@ -16,7 +16,7 @@
 # untouched and reissuing SHA256SUMS so it covers old and new alike:
 #
 #   ./scripts/publish-release.sh --add v1.0.1 \
-#       --targetos android ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk
+#       --targetos linux-x86 ../anton/packaging/linux/dist/anton-linux-amd64.tar.gz
 #
 # A dev build (vX.Y.Z-dev.N, plan/FEATURE-release-channels.md in the anton
 # repo) is published with --prerelease, so `releases/latest` and the download
@@ -38,6 +38,9 @@ REPO="saadhu-xyz/anton-releases"
 # These names are load-bearing; changing one breaks the site's download button.
 target_asset() {
   case "$1" in
+    android-arm64)  echo "anton-arm64.apk" ;;
+    android-armv7)  echo "anton-armv7.apk" ;;
+    android-x86_64) echo "anton-x86_64.apk" ;;
     android)     echo "anton.apk" ;;
     ios)         echo "anton.ipa" ;;
     macos-arm64) echo "Anton-arm64.dmg" ;;
@@ -49,7 +52,7 @@ target_asset() {
   esac
 }
 
-TARGETS="android ios macos-arm64 macos-intel linux-x86 linux-arm64 linux-desktop-x86"
+TARGETS="android-arm64 android-armv7 android-x86_64 android ios macos-arm64 macos-intel linux-x86 linux-arm64 linux-desktop-x86"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -67,7 +70,12 @@ usage: $0 [--add] [--prerelease] <tag> [--notes-file <path>] --targetos <os> <fi
                  notes already exist
 
 target os values:
-  android       published as anton.apk
+  android-arm64 published as anton-arm64.apk (64-bit phones: nearly all of them)
+  android-armv7 published as anton-armv7.apk (older 32-bit phones)
+  android-x86_64
+                published as anton-x86_64.apk (emulators and Chromebooks)
+  android       published as anton.apk (every CPU type, for installs from before
+                the split; carried forward once a prod release has shipped it)
   ios           published as anton.ipa
   macos-arm64   published as Anton-arm64.dmg
   macos-intel   published as Anton-x86_64.dmg
@@ -77,7 +85,7 @@ target os values:
                 published as anton-desktop-linux-amd64.tar.gz (the desktop window)
 
 examples:
-  $0 v1.0.1 --targetos android ../anton/mobile/build/app/outputs/flutter-apk/app-release.apk
+  $0 v1.0.1 --targetos linux-x86 ../anton/packaging/linux/dist/anton-linux-amd64.tar.gz
   $0 --add v1.0.1 --targetos macos-arm64 ../anton/packaging/macos/dist/Anton-arm64.dmg
 EOF
   exit 1
